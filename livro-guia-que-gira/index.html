@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meu Guia que Gira</title>
+<meta name="claude:search" content="Leitor de livro digital interativo do eBook Meu Guia que Gira, com capa, páginas que viram com animação, sumário lateral e retomada automática da última página lida. Permite favoritar páginas, criar marcadores e anotações, ajustar o tamanho da fonte, alternar modo claro e escuro e ler em tela cheia. Visual editorial no estilo Kindle ou Apple Books.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600&family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+/* VOICE  quiet, devotional, editorial: the text is the protagonist
+   IDEA   a hand-set printed book on a stone desk, one leaf at a time
+   PICTURE the user's cover, then the page itself
+   COLOUR stone-green desk from the cover, warm paper, gold of the cover's road as the single accent
+   TYPE   Cinzel titles (the cover's lettering), EB Garamond body, mono only for the original diagrams */
+:root{color-scheme:light dark;
+--desk:light-dark(#e4e7e3,#080d0d);--paper:light-dark(#fdfcf8,#121a19);--ink:light-dark(#1d2321,#ddd8cc);
+--muted:light-dark(#69716d,#8f9893);--rule:light-dark(#dde0db,#263130);--accent:light-dark(#8a5b14,#d8a44f);
+--teal:light-dark(#1f4b45,#86bcb0);--chrome:light-dark(rgba(253,252,248,.86),rgba(10,15,15,.86));--soft:light-dark(#f1f2ee,#18211f);
+--fs:19px;--shadow:light-dark(0 1px 2px rgba(20,30,28,.08),0 1px 2px rgba(0,0,0,.5))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--desk);color:var(--ink);font:16px/1.5 "EB Garamond",Georgia,"Palatino Linotype",serif;overflow:hidden;-webkit-font-smoothing:antialiased}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;border-radius:10px;min-height:44px;min-width:44px;display:inline-grid;place-items:center;color:var(--ink)}
+@media(hover:hover){button:hover{background:var(--soft)}}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.app{display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100%;height:100dvh}
+.bar{display:flex;align-items:center;gap:4px;padding:6px max(10px,env(safe-area-inset-left));background:var(--chrome);backdrop-filter:blur(10px);z-index:5}
+.top{border-bottom:1px solid var(--rule)}
+.bottom{border-top:1px solid var(--rule);gap:10px;padding-bottom:max(6px,env(safe-area-inset-bottom))}
+.ttl{flex:1;text-align:center;line-height:1.2;overflow:hidden}
+.ttl b{display:block;font:600 14px/1.3 Cinzel,serif;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ttl span{display:block;font-size:14px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#fav.on{color:var(--accent)}#fav.on svg{fill:currentColor}
+.prog{flex:1;display:grid;gap:2px}
+.prog input{width:100%;accent-color:var(--accent);height:24px;margin:0}
+.prog small{font-size:14px;color:var(--muted);text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stage{position:relative;display:grid;place-items:center;padding:18px 14px;perspective:2000px;overflow:hidden;touch-action:pan-y}
+.sheet{grid-area:1/1;width:min(700px,100%);height:100%;background:var(--paper);border-radius:4px;box-shadow:var(--shadow),0 18px 50px -24px rgba(10,25,22,.45);display:flex;flex-direction:column;padding:34px 56px 22px 64px;position:relative;overflow:hidden;backface-visibility:hidden}
+.sheet::before{content:"";position:absolute;inset:0 auto 0 0;width:28px;background:linear-gradient(90deg,rgba(0,0,0,.06),transparent);pointer-events:none}
+.rh{font:500 11.5px/1 Cinzel,serif;letter-spacing:.08em;color:var(--muted);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;height:14px;margin-bottom:22px}
+.folio{text-align:center;font-size:14px;color:var(--muted);height:18px;margin-top:12px;font-variant-numeric:oldstyle-nums}
+.pg-body{flex:1;overflow:hidden;font-size:var(--fs);line-height:1.5;hyphens:auto;-webkit-hyphens:auto;text-wrap:pretty}
+.sheet.tall .pg-body{overflow-y:auto}
+#measure{visibility:hidden;pointer-events:none}
+.pg-body>:first-child{margin-top:0}.pg-body>:last-child{margin-bottom:0}
+.pg-body p{margin:0;text-indent:1.4em;text-align:justify}
+.pg-body h1+p,.pg-body h2+p,.pg-body h3+p,.pg-body h4+p,.pg-body .tbl+p,.pg-body pre+p,.pg-body blockquote+p,.pg-body ul+p,.pg-body ol+p,.pg-body p.cont{text-indent:0}
+.pg-body p.brk,.pg-body .brk p{text-align-last:justify}
+.pg-body h1{font:600 2.05em/1.1 Cinzel,serif;letter-spacing:.03em;text-align:center;margin:0 0 .6em;text-wrap:balance}
+.pg-body h2{font:600 1.45em/1.2 Cinzel,serif;letter-spacing:.02em;margin:1.6em 0 1em;text-wrap:balance;color:var(--ink)}
+.pg-body>h2:first-child{margin-top:1.4em;padding-bottom:.7em;border-bottom:1px solid var(--rule)}
+.pg-body h3{font:600 1.08em/1.3 "EB Garamond",serif;color:var(--teal);margin:1.3em 0 .45em;text-wrap:balance}
+.pg-body h4{font:italic 600 1em/1.35 "EB Garamond",serif;margin:1.1em 0 .3em}
+.pg-body strong{font-weight:600}
+.pg-body blockquote{margin:.8em 1.2em;font-size:.94em;font-style:italic;color:var(--ink)}
+.pg-body blockquote p{text-indent:0}
+.pg-body blockquote em{font-style:normal}
+.pg-body ul,.pg-body ol{margin:.5em 0 .7em;padding-left:1.4em}
+.pg-body li{margin:.25em 0;text-align:justify}
+.pg-body li::marker{color:var(--accent)}
+.pg-body ul.cont,.pg-body ol.cont{margin-top:0}
+.pg-body pre{font:12.5px/1.45 "JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;background:var(--soft);border-radius:6px;padding:14px 16px;margin:.9em 0;overflow-x:auto;hyphens:none;tab-size:4}
+.tbl{overflow-x:auto;margin:.9em 0}
+.pg-body table{border-collapse:collapse;width:100%;font-size:.8em;line-height:1.4;hyphens:auto}
+.pg-body th{text-align:left;font-weight:600;border-bottom:1.5px solid var(--ink);padding:6px 8px;vertical-align:bottom}
+.pg-body td{border-bottom:1px solid var(--rule);padding:7px 8px;vertical-align:top}
+.title-page .pg-body{display:flex;flex-direction:column;justify-content:center;text-align:center}
+.title-page .pg-body h1{font-size:2.4em}
+.title-page .pg-body p{text-align:center;text-indent:0;font-size:1.05em;color:var(--muted)}
+.title-page .rh,.title-page .folio{visibility:hidden}
+.sheet.cover{padding:0;background:#0c1514;aspect-ratio:2/3;width:auto;max-width:100%;height:auto;max-height:100%}
+@supports not (aspect-ratio:1){.sheet.cover{width:min(560px,100%);height:100%}}
+.sheet.cover img{width:100%;height:100%;object-fit:cover;display:block}
+.sheet.cover::before{display:none}
+.turn-out-n{animation:outN .5s cubic-bezier(.3,.6,.2,1) forwards;transform-origin:left center;z-index:2}
+.turn-in-n{animation:inN .5s cubic-bezier(.2,.7,.2,1) both}
+.turn-out-p{animation:outP .5s cubic-bezier(.3,.6,.2,1) forwards;transform-origin:right center;z-index:2}
+.turn-in-p{animation:inP .5s cubic-bezier(.2,.7,.2,1) both}
+@keyframes outN{to{transform:translateX(-6%) rotateY(22deg);opacity:0}}
+@keyframes inN{from{transform:translateX(5%);opacity:0}}
+@keyframes outP{to{transform:translateX(6%) rotateY(-22deg);opacity:0}}
+@keyframes inP{from{transform:translateX(-5%);opacity:0}}
+@media (prefers-reduced-motion:reduce){.turn-out-n,.turn-out-p{animation:fade .15s forwards}.turn-in-n,.turn-in-p{animation:none}@keyframes fade{to{opacity:0}}}
+.loading{grid-area:1/1;color:var(--muted);font-size:17px}
+/* drawers */
+.scrim{position:fixed;inset:0;background:rgba(6,12,11,.38);opacity:0;pointer-events:none;transition:opacity .25s;z-index:20}
+.scrim.on{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;bottom:0;width:min(380px,90vw);background:var(--paper);z-index:21;display:flex;flex-direction:column;transition:transform .3s cubic-bezier(.2,.7,.2,1);box-shadow:0 0 40px rgba(0,0,0,.2)}
+.drawer.l{left:0;transform:translateX(-102%)}.drawer.r{right:0;transform:translateX(102%)}
+.drawer.on{transform:none}
+.dh{display:flex;align-items:center;justify-content:space-between;padding:10px 10px 10px 22px;border-bottom:1px solid var(--rule)}
+.dh h2{font:600 15px/1.2 Cinzel,serif;letter-spacing:.05em;margin:0}
+.db{overflow-y:auto;padding:10px 0 30px;flex:1;overscroll-behavior:contain}
+.toc a{display:flex;gap:12px;justify-content:space-between;padding:9px 22px;text-decoration:none;color:var(--ink);font-size:16px;line-height:1.3;border-left:3px solid transparent}
+.toc a:hover{background:var(--soft)}
+.toc a.on{border-left-color:var(--accent);background:var(--soft)}
+.toc a span:last-child{color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums;flex:none}
+.toc .l1{font:600 15px/1.3 Cinzel,serif}
+.toc .l2{font-weight:600;font-family:Cinzel,serif;font-size:14.5px;padding-top:14px}
+.toc .l3{padding-left:36px;font-size:15.5px}
+.toc .l4{padding-left:50px;font-size:15px;color:var(--muted)}
+.sec{padding:16px 22px;border-bottom:1px solid var(--rule)}
+.sec h3{font:600 13.5px/1.2 Cinzel,serif;letter-spacing:.06em;margin:0 0 10px;color:var(--teal)}
+.big{font:600 40px/1 Cinzel,serif;color:var(--accent)}
+.meter{height:6px;background:var(--soft);border-radius:3px;overflow:hidden;margin:10px 0}
+.meter i{display:block;height:100%;background:var(--accent)}
+.kv{font-size:15.5px;color:var(--muted);margin:4px 0}
+.kv b{color:var(--ink);font-weight:500}
+.list{list-style:none;margin:6px 0 0;padding:0}
+.list li{display:flex;align-items:center;gap:6px;border-top:1px solid var(--rule)}
+.list li:first-child{border-top:0}
+.list .go{flex:1;justify-items:start;text-align:left;padding:8px 4px;line-height:1.3;font-size:15.5px}
+.list .go small{display:block;color:var(--muted);font-size:14px}
+.list .x{color:var(--muted)}
+.empty{font-size:15px;color:var(--muted);margin:4px 0}
+.row{display:flex;gap:8px;margin-top:6px}
+.row input{flex:1;font-size:16px;padding:9px 12px;border:1px solid var(--rule);border-radius:10px;background:var(--paper)}
+.btn{background:var(--teal);color:var(--paper);padding:0 16px;font-size:15px;font-weight:500}
+.btn:hover{background:var(--teal);opacity:.9}
+textarea{width:100%;min-height:96px;font-size:16px;line-height:1.45;padding:10px 12px;border:1px solid var(--rule);border-radius:10px;background:var(--paper);resize:vertical}
+.saved{font-size:14px;color:var(--muted);height:18px}
+/* popover */
+.pop{position:fixed;top:60px;right:10px;background:var(--paper);border:1px solid var(--rule);border-radius:14px;padding:14px;box-shadow:0 14px 40px rgba(0,0,0,.18);z-index:22;width:260px;display:none}
+.pop.on{display:block}
+.pop h3{font:600 12.5px/1 Cinzel,serif;letter-spacing:.06em;color:var(--muted);margin:2px 0 8px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:14px}
+.seg button{border:1px solid var(--rule);font-size:16px}
+.seg button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);font-weight:600}
+.fsrow{display:flex;align-items:center;justify-content:space-between;border:1px solid var(--rule);border-radius:10px;margin-bottom:14px}
+.fsrow span{font-size:15px;color:var(--muted)}
+.toast{position:fixed;left:50%;bottom:86px;transform:translate(-50%,20px);background:var(--ink);color:var(--paper);padding:8px 8px 8px 16px;border-radius:12px;display:flex;align-items:center;gap:8px;font-size:15.5px;opacity:0;pointer-events:none;transition:.3s;z-index:30;max-width:calc(100vw - 24px)}
+.toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast button{color:var(--paper);font-weight:600;min-height:36px;padding:0 10px}
+.toast button:hover{background:rgba(255,255,255,.12)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(max-width:600px){
+ .stage{padding:8px 6px}
+ .sheet{padding:20px 20px 12px 22px}
+ .rh{margin-bottom:14px}
+ .pg-body p,.pg-body li{text-align:left}
+ .pg-body p.brk,.pg-body .brk p{text-align-last:auto}
+ .pg-body pre{font-size:11px;padding:10px}
+ .pg-body table{font-size:.76em}
+ .pg-body th,.pg-body td{padding:6px 5px}
+ .ttl span{display:none}
+ .hide-s{display:none}
+}
+</style>
+</head>
+<body>
+<div class="app">
+ <header class="bar top">
+  <button id="bToc" aria-label="Abrir sumário" title="Sumário"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
+  <div class="ttl"><b>Meu Guia que Gira</b><span id="chap">&nbsp;</span></div>
+  <button id="fav" aria-label="Favoritar esta página" aria-pressed="false" title="Favoritar página"><svg class="i" viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg></button>
+  <button id="bRead" aria-label="Abrir Minha leitura" title="Minha leitura"><svg class="i" viewBox="0 0 24 24"><path d="M6 3.5h12v17l-6-4-6 4z"/></svg></button>
+  <button id="bAa" aria-label="Ajustes de leitura" aria-expanded="false" title="Fonte e tema"><svg class="i" viewBox="0 0 24 24"><path d="M3 19 8 6l5 13M4.8 14.5h6.4M14.5 19l3.2-8 3.3 8M15.6 16.5h4.2"/></svg></button>
+  <button id="bFs" class="hide-s" aria-label="Tela cheia" title="Tela cheia"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+ </header>
+ <main class="stage" id="stage" aria-live="polite">
+  <div class="loading" id="loading">Preparando o livro…</div>
+ </main>
+ <footer class="bar bottom">
+  <button id="prev" aria-label="Página anterior" title="Página anterior (←)"><svg class="i" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+  <div class="prog"><input id="seek" type="range" min="0" max="1" value="0" aria-label="Ir para página"><small id="pinfo">&nbsp;</small></div>
+  <button id="next" aria-label="Próxima página" title="Próxima página (→)"><svg class="i" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+ </footer>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer l" id="dToc" aria-label="Sumário" aria-hidden="true">
+ <div class="dh"><h2>Sumário</h2><button class="close" aria-label="Fechar sumário"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+ <nav class="db toc" id="toc"></nav>
+</aside>
+<aside class="drawer r" id="dRead" aria-label="Minha leitura" aria-hidden="true">
+ <div class="dh"><h2>Minha leitura</h2><button class="close" aria-label="Fechar Minha leitura"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+ <div class="db" id="readBody">
+  <section class="sec"><h3>Onde parei</h3><div class="big" id="rPct">0%</div><div class="meter"><i id="rBar" style="width:0"></i></div>
+   <p class="kv">Página em que parei: <b id="rPage">—</b></p><p class="kv" id="rChap"></p><p class="kv">Último acesso: <b id="rLast">—</b></p><p class="kv">Progresso salvo: <b id="rSaved">—</b></p></section>
+  <section class="sec"><h3>Páginas favoritas</h3><ul class="list" id="lFav"></ul></section>
+  <section class="sec"><h3>Marcadores</h3>
+   <form class="row" id="fMark"><input id="mName" maxlength="80" placeholder="Nome do marcador" aria-label="Nome do marcador"><button class="btn" type="submit">Marcar</button></form>
+   <ul class="list" id="lMark"></ul></section>
+  <section class="sec"><h3 id="nTitle">Anotação desta página</h3>
+   <textarea id="note" placeholder="Escreva sua anotação sobre esta página…" aria-labelledby="nTitle"></textarea><div class="saved" id="nSaved"></div>
+   <h3 style="margin-top:12px">Todas as anotações</h3><ul class="list" id="lNote"></ul></section>
+ </div>
+</aside>
+<div class="pop" id="pop" role="dialog" aria-label="Ajustes de leitura">
+ <h3>Tamanho da fonte</h3>
+ <div class="fsrow"><button id="fsDn" aria-label="Diminuir fonte">A−</button><span id="fsLbl">3 de 6</span><button id="fsUp" aria-label="Aumentar fonte" style="font-size:20px">A+</button></div>
+ <h3>Tema</h3>
+ <div class="seg"><button id="thL" aria-pressed="false">Claro</button><button id="thD" aria-pressed="false">Escuro</button></div>
+</div>
+<div class="toast" id="toast" role="status"><span id="tMsg"></span><span id="tAct"></span></div>
+
+<script type="text/markdown" id="md"># Meu Guia que Gira
+*A Jornada de Autodomínio, Justiça e Abertura de Caminhos de um Filho de Oxóssi sob a Regência de Exu Gira Mundo*
+
+---
+
+## Carta de Introdução ao Caçador: O Convite à Jornada
+
+Seja bem-vindo a estas páginas, meu irmão Kleber Leonardo Costa de Oliveira. Nascido no dia 29 de abril de 2001, você traz em sua caminhada a marca sutil e inconfundível de Pai Oxóssi — o grande caçador das matas espirituais, a divindade do Conhecimento, do raciocínio hábil e da busca incessante pela verdade. Ao mesmo tempo, sua jornada traz a vibração de encerramento de ciclos e transição refletida no número central 9 de sua matriz simbólica, acompanhada pela aproximação e revelação da preferência pelo vinho tinto doce da falange de Exu Gira Mundo.
+
+Escrever este livro não é oferecer a você um manual de fórmulas mágicas imediatas ou receitas infalíveis para resolver os percalços da matéria em sete dias. Pelo contrário: este eBook foi concebido como uma conversa sincera, didática e profunda entre um mentor experiente e um jovem estudante da fé. Aqui, caminharemos juntos capítulo a capítulo, examinando a teologia dos guardiões de Umbanda e Quimbanda, a alquimia dos elementos materiais, a disciplina do desenvolvimento mediúnico e os preceitos éticos que regem a vida dentro e fora do terreiro.
+
+Ao longo desta leitura, você aprenderá a discernir entre o estudo teórico — que ilumina a razão e expande a consciência — e a prática ritual propriamente dita, que pertence exclusivamente ao âmbito sagrado do terreiro, sob a supervisão e anuência da sua liderança sacerdotal. Que estas palavras sirvam como uma lanterna acesa para o seu caderno de estudos, preparando o seu espírito para os dias finais de 2026 e para toda a jornada de doze meses de 2027.
+
+---
+
+## Capítulo 1: O Guardião que Roda o Mundo — Teologia, Mitos e Verdades
+
+### 1.1 A Divisão Teológica: Orixá, Catiço e Egum
+Para compreender a natureza de Exu Gira Mundo sem cair nas armadilhas do preconceito histórico ou do sincretismo diabólico, o primeiro passo é estabelecer uma nítida distinção conceitual entre três planos de manifestação espiritual frequentemente confundidos: o Orixá Exu, o Exu Catiço (ou Guardião) e os Eguns.
+
+Como documentam as fontes teológicas afro-brasileiras, o **Orixá Exu** (denominado *Imolê Êxù Yangí* ou *Âgbâ-Êxù*) é uma divindade primordial e incriada, concebida diretamente pelo Criador Suprema a partir da lama e da laterita vermelha. Ele personifica o princípio dinamizador do Universo, a força vital (*axé*), o movimento contínuo das galáxias e a velocidade da comunicação cósmica. Na cosmovisão tradicional, o Orixá Exu é o mensageiro incriado que jamais encarnou como ser humano na matéria, não possuindo biografia terrena e não incorporando na cabeça de médiuns.
+
+Por outro lado, o **Exu Catiço** (ou Exu de Terreiro), categoria à qual pertence a falange de Exu Gira Mundo na Umbanda e na Quimbanda, é um espírito humano desencarnado. Trata-se de homens e mulheres que vivenciaram encarnações terrenas marcadas por provas, erros, lideranças ou tragédias, e que retornam ao plano astral para cumprir resgates kármicos e praticar a caridade. Esses guardiões trabalham em falanges sob a tutela dos Orixás e dos Guias de luz.
+
+Por fim, o termo **Egum** refere-se aos espíritos dos mortos em geral. Na linguagem de terreiro, refere-se frequentemente a espíritos desencarnados sem luz ou obsessores (*quiumbas*) que ainda não aceitaram a sua condição pós-morte e vagam presos aos vícios e paixões terrenas. Uma das funções primordiais de Exu Gira Mundo é justamente doutrinar, recolher e encaminhar esses eguns para hospitais e colônias de refazimento no astral.
+
+### 1.2 A Hierarquia de Gira Mundo: O Machado de Xangô em Ação
+Exu Gira Mundo ocupa uma posição de elevada autoridade espiritual, sendo reconhecido nos manuais doutrinários como **Chefe de Falange** e um **Guardião de alta hierarquia** (frequentemente referido pelo título de "Maioral"). 
+
+A literatura umbandista estabelece de forma consensual que Exu Gira Mundo opera predominantemente sob a irradiação direta de **Pai Xangô** — o Orixá mantenedor da Justiça Divina, da razão e da equidade. Ele é considerado o próprio "machado de Xangô em ação" ou a Linha Negativa deste Orixá, regendo a quarta linha das Sete Linhas de Umbanda comandadas por Exus. Contudo, seu campo vibratório realiza pontes com outras divindades:
+- **Com Pai Oxalá:** Trabalha no pedido de misericórdia, harmonização e doutrinação compassiva de almas desorientadas.
+- **Com Pai Ogum e Mãe Iansã:** Cruza forças para a ordenação rápida dos caminhos e desmanche de demandas pesadas.
+
+### 1.3 As Narrativas Míticas de Origem: Da Atlântida a Buda
+As fontes escritas da literatura de terreiro relatam que Exu Gira Mundo possui uma vasta trajetória transmilenar de encarnações terrenas que atravessou grandes civilizações da humanidade:
+- **A Origem na Atlântida:** Sua primeira vivência na matéria ocorreu na antiga Atlântida, onde exerceu posições de grande comando. Contudo, por não guiar o poder com o coração, caiu na tirania, gerando débitos kármicos que reverberaram por séculos.
+- **Ciclos no Egito, África e Lemúria:** Reencarnou em civilizações perdidas como Mu, Lemúria, no Baixo Egito e em terras africanas, vivenciando alternadamente a grandeza e a queda.
+- **O Despertar do Amor entre os Hebreus:** Durante o Êxodo do povo hebreu conduzido por Moisés pelo deserto, reencarnou e apaixonou-se por uma mulher de alma pura. Essa vivência marcou a primeira grande quebra de sua postura tirânica, despertando a semente da compaixão.
+- **Iluminação na Época de Buda:** Seguiu em encarnações pelo Oriente (Hinduísmo e Xintoísmo) até ter sua última vida terrena na época de **Buda**. Ao assimilar os ensinamentos de desapego e iluminação de Buda, decidiu encerrar seu ciclo de encarnações físicas para dedicar-se eternamente ao serviço da espiritualidade, auxiliando posteriormente o florescer do Cristianismo e a aurora do Islã junto a Maomé.
+
+> *Nota Teológica:* Uma lenda alternativa registrada na literatura relata que, antes de Atlântida, ele era uma autoridade astral que encarnou por amor a uma mulher terrena. Perseguido por antigos companheiros, viu sua amada ser assassinada e tornou-se extremamente cruel (denominado "Diabo Negro") até reencontrá-la em vidas futuras e regenerar seu espírito.
+
+### 1.4 A Tradição Oral nos Terreiros: Espíritos "Não Nascidos" e Ex-Médiuns
+Em contraste com a literatura doutrinária de reencarnações milenares, a tradição oral gravada em diálogos mediúnicos abriga duas perspectivas distintas:
+- **Espírito "Não Nascido":** Na entrevista gravada com a entidade incorporada pela médium Mãe Arlete Laura, Exu Gira Mundo afirma categoricamente que é um espírito *"não nascido"* — ou seja, uma força primordial que jamais encarnou na Terra como homem e que opera manipulando diretamente as polaridades da criação.
+- **Ex-Médium Desencarnado Recente:** Na entrevista com a entidade incorporada pelo médium José Andrade, o guardião relata uma origem humana recente, afirmando ter sido um médium de Umbanda (chamado João José Ferreira Trindade) que desencarnou há cerca de 47 anos e passou por rigorosos testes no astral antes de assumir a falange.
+
+Essa diversidade demonstra que o nome "Exu Gira Mundo" identifica uma **falange de trabalho**, abrigando tanto mestres primordiais quanto espíritos humanos que alcançaram a iluminação e a maturidade magística.
+
+### 1.5 A Falange e os Arquétipos de Apresentação Astral
+Como Chefe de Falange, Gira Mundo comanda diversos guardiões que assumem seu nome acrescido de qualificadores geográficos e rituais: Exu Giramundo das Almas, do Cemitério, das Sete Encruzilhadas, da Rua, do Inferno, das Matas, da Praia e o Exu Viramundo. Na Quimbanda, o *Povo das Almas da Praia* tem Exu Giramundo como chefe no Reino das Almas.
+
+No plano astral e mediúnico, a falange manifesta-se sob três arquétipos visuais principais:
+1. **Exu Calunga:** Apresenta-se com a estatura de um anão ou duende.
+2. **Exu Gnomo:** Vibra sob a forma e presença de um gnomo.
+3. **Exu Calunguinha:** Apresenta-se na forma de um adolescente — ressaltando-se que **não se trata de um Exu Mirim**, mas de um arquétipo de velocidade, mobilidade e renovação energética.
+
+| Arquétipo Astral | Forma de Manifestação | Simbologia Vibratória |
+| :--- | :--- | :--- |
+| **Exu Calunga** | Anão / Duende | Concentração de poder mineral e ancestral do solo. |
+| **Exu Gnomo** | Gnomo da Natureza | Domínio sobre os reinos ocultos e vegetais da terra. |
+| **Exu Calunguinha** | Adolescente (Não-Mirim) | Renovação fluídica, velocidade e mobilidade de caminhos. |
+
+---
+
+## Capítulo 2: A Flecha e a Bússola — A Aliança entre Oxóssi e Exu Gira Mundo
+
+### 2.1 O Arquétipo do Caçador: Foco, Reserva e a Busca pelo Conhecimento
+Para você, Kleber Leonardo, compreender a sua filiação a Pai Oxóssi é o ponto de partida para organizar a sua mente e a sua postura diária. Oxóssi é o grande arquétipo do caçador solitário e estratégico das matas sagradas. Ele não lança suas flechas ao acaso; cada movimento do caçador é precedido de observação silenciosa, paciência, estudo do terreno e foco absoluto no objetivo.
+
+Os filhos de Oxóssi costumam apresentar uma mente analítica, postura reservada e uma busca constante pelo conhecimento religioso e científico. No entanto, esse perfil traz consigo um desafio temperamental: a impaciência com a superficialidade, com o que não faz sentido lógico ou com conversas desprovidas de substância.
+
+### 2.2 Complementaridade Vibratória: A Visão do Orixá e a Ação do Guardião
+A aproximação de Exu Gira Mundo com um filho de Oxóssi fundamenta-se na perfeita **complementaridade de funções**. A literatura umbandista ensina que as entidades de terreiro não regem a coroa espiritual de ninguém; o topo da sua cabeça pertence exclusivamente ao seu Orixá Ancestral. A aliança com Exu dá-se por afinidade magnética e compromisso de trabalho.
+
+```
+       [ Pai Oxóssi ] (Visão Estratégica, Foco & Busca pelo Conhecimento)
+             │  (Plano Mental & Espiritual)
+             ▼
+    [ EXU GIRA MUNDO ] (Ação Astral, Limpeza de Miasmas & Abertura de Caminhos)
+             │  (Plano Material & Astral)
+             ▼
+   [ O Objetivo Alcançado: Flecha Certeira sem Interferência de Obsessores ]
+```
+
+Enquanto Oxóssi confere a você a visão de longo alcance, o raciocínio hábil e a estratégia para traçar metas, Exu Gira Mundo atua como a bússola e o facão desbravador na matéria e no astral. A falange de Gira Mundo (especialmente *Exu Giramundo das Matas*) remove os nós energéticos, desfaz feitiçarias e recolhe obsessores que tentam paralisar a sua vida, garantindo que a flecha disparada por Oxóssi alcance o seu alvo sem desvios.
+
+### 2.3 Lidando com a Impaciência: A Disciplina da Corrente e o Tempo do Cimento
+Em diálogos mediúnicos gravados, o Sr. Exu Gira Mundo deixa uma advertência valiosa para médiuns em desenvolvimento que se mostram afoitos ou impacientes:
+> *"Ninguém levanta uma casa sem saber nem como se faz o cimento. Como é que você quer levantar a casa se não sabe fazer o cimento? Vai estudar! A mediunidade exige paciência e estudo constante."*
+
+A impaciência natural de um filho de Oxóssi em querer "entender tudo rapidamente" colide com o tempo necessário para a maturação mediúnica no terreiro (que exige tradicionalmente sete anos de trabalho ininterrupto para a primeira iniciação completa). Exu Gira Mundo ensina que o estudo teórico no caderno não substitui a humildade de pisar descalço no salão, bater cabeça para a liderança e aprender a trabalhar em união com a corrente.
+
+---
+
+## Capítulo 3: A Alquimia do Vinho Doce — Transformação, Adoçamento e Paz sem Dor
+
+### 3.1 A Hermenêutica do Otì-Ireké vs. A Cachaça Ígnea
+Um dos aspectos mais fascinantes revelados na exegese teológica de Exu Gira Mundo é a sua preferência ritual pelo **vinho tinto doce** (*otì-ireké*). Na magia das religiões afro-brasileiras, a escolha de uma bebida não é aleatória; ela expressa a alquimia dos elementos e o modo de operação do guardião.
+
+| Bebida Ritual | Elemento Alquímico | Tipo de Atuação no Trabalho Espiritual |
+| :--- | :--- | :--- |
+| **Cachaça (*Marafo*) / Destilados** | Fogo Puro Ígneo | Ação incisiva, de choque e impacto bruto. Utilizada em descarregos pesados e queima de feitiçarias. |
+| **Vinho Tinto Doce (*Otì-Ireké*)** | Fermentação + Doçura Telúrica | Alquimia de transformação sutil, pacificação de conflitos, adoçamento e atração de prosperidade. |
+
+A cachaça pura representa o fogo incisivo de choque. Já o vinho doce realiza a fusão entre a fermentação alcoólica (símbolo da transformação de estado) e a doçura da uva ou do mel (elementos aquáticos e telúricos de atração e harmonização).
+
+### 3.2 Transformação Sutil e Pacificação dos Conflitos
+Quando Exu Gira Mundo solicita o vinho doce, ele está sinalizando ao médium e ao consulente que a abertura de caminhos naquela vida não necessita de destruição ou de confrontos violentos. A sua intervenção ocorrerá por meio do **adoçamento ritual, da pacificação emocional e do reequilíbrio relacional**.
+
+O vinho doce atua como um catalisador de paz, permitindo que a entidade gire a frequência da estagnação material para a abundância sem gerar novos atritos kármicos. Ele ensina o praticante a resolver impasses com inteligência, diplomacia e clareza mental, eliminando a confusão psíquica.
+
+### 3.3 A Volatilização Fluídica pelos Poros e a Preservação da Saúde do Médium
+As fontes teóricas e as falas das entidades nos diálogos desmistificam a ideia de que Exu seja um apreciador de bebidas por vício humano. O álcool servido durante uma gira cumpre uma função estritamente magística:
+1. **Ativação dos Quatro Elementos:** A cachaça ou o vinho combinam a água e o fogo; a vela traz o fogo; o alguidar/chão traz a terra; e a borrifada ou fumaça traz o ar.
+2. **A "Fornalha Viva":** Quando o médium em transe autêntico ingere a bebida, o álcool não é metabolizado de forma comum; ele é **volatilizado em altíssima velocidade pelos poros através do suor**. Essa evaporação transforma o corpo do médium em uma fornalha viva cujos vapores queimam parasitas astrais no ar do salão. Ao desincorporar, o médium encontra-se totalmente sóbrio e sem hálito alcoólico.
+3. **Respeito à Saúde do Médium:** Se o médium possui restrição médica ao álcool, está em tratamento ou é menor de idade, **a entidade não deve ingerir bebidas alcoólicas**. O corpo físico pertence ao médium. Nestes casos, a garrafa de vinho é mantida aberta na tronqueira para evaporação fluídica direta ou o líquido é vertido sobre o solo.
+
+---
+
+## Capítulo 4: A Geometria do Giro e o Ciclo do Número 9 — A Virada do Karma
+
+### 4.1 A Física Magnética do Giro: Centrifugação e Limpeza Áurica
+Nas giras de terreiro, o movimento giratório efetuado por Exu Gira Mundo durante a dança mediúnica não é mero adorno gestual. Ele obedece aos princípios da física magnética através de forças centrífugas e centrípetas.
+
+Ao girar sobre o próprio eixo no salão, a entidade cria um turbilhão energético que atua como um processo mecânico de centrifugação. Esse giro extrai e expulsa larvas astrais, miasmas e formas-pensamento impregnadas no campo magnético dos médiuns e da assistência, dispersando-os para os pontos de descarrego fora do terreiro e expandindo o raio de proteção fluídica por vários metros.
+
+### 4.2 A Estrutura dos 9 Povos nos Reinos da Quimbanda e o Karma
+Na cosmologia tradicional da Quimbanda (*ASE DAN FE ERO*), a organização dos Sete Reinos estabelece que cada reino abriga **9 povos de Exu** (totalizando 63 povos de guardiões). Os Sete Reinos representam as sete vivências fundamentais da jornada humana na Terra:
+
+```
+1. Desenvolvimento da Espiritualidade
+2. Relação com as Coisas Materiais
+3. Reprodução e Filhos
+4. Riqueza, Fartura e Saúde
+5. Trabalho Físico e Profissional
+6. Prazer e Alegria
+7. Amor e Relacionamentos
+```
+
+Nesse contexto, a presença dos 9 povos por reino e a ressonância do número central 9 em sua matriz pessoal simbolizam a **conclusão de etapas, a maturidade de aprendizados e o encerramento de ciclos kármicos**. O giro de Exu Gira Mundo representa a virada de chave no karma: a transição da fase de dor e erro para uma nova etapa de responsabilidade espiritual e justiça.
+
+### 4.3 Limites Interpretativos: A Advertência contra o Hiper-Axé e o Mito de Aluman
+É fundamental manter uma postura crítica e respeitosa, separando a teologia autêntica das construções esotéricas externas. As fontes religiosas consultadas não utilizam tabelas numerológicas civis ocidentais; a convergência simbólica do número 9 fundamenta-se na estrutura ritual dos reinos e no arquétipo da conclusão.
+
+As fontes teóricas ressaltam o mito africano de **Aluman** para alertar contra o perigo do voluntarismo e do exagero ritual. Aluman ofereceu carne a Exu com pimenta em excesso; o guardião sentiu uma sede insaciável e abriu as torneiras da chuva, gerando uma enchente desastrosa. A lição imortal desse mito estabelece que *"o demais é inimigo do bom"*. Oferendas empíricas ou exageradas realizadas sem a orientação do oráculo provocam o efeito nocivo do **hiper-axé** (*"esquentar o chão"*), gerando perturbações financeiras e familiares em vez de proteção.
+
+---
+
+## Capítulo 5: Do Congá à Tronqueira — Espacialidade, Rito e Responsabilidade Ambiental
+
+### 5.1 A Fronteira do Sagrado: O Congá e a Fortaleza da Tronqueira
+A geografia sagrada do terreiro estabelece limites rigorosos entre os espaços dedicados aos Orixás e os domínios dos guardiões de esquerda:
+- **O Congá (Altar Principal):** Espaço sagrado consagrado exclusivamente aos Orixás e Guias de luz (Caboclos e Pretos-Velhos). Oferendas a Exu jamais são colocadas no Congá. Durante as giras de Exu, as cortinas do Congá permanecem fechadas para sinalizar a transição de faixa vibratória.
+- **A Tronqueira:** Casinha ou fortaleza situada na parte frontal do terreno, fora dos quartos de dormir. A tronqueira deve ter teto de barro e ventilação, mas permanecer **protegida da luz solar direta**, pois Exu opera na penumbra e repele a ionização da luz solar forte.
+
+### 5.2 Regras de Ancoragem no Solo e a Guia com a Cruz de Prata/Aço
+O assentamento ou firmeza de Exu exige o elemento terra para isolar e ancorar as energias na dimensão material. O vaso ou alguidar de barro deve ser mantido em contato direto com o solo de terra batida (ou conter terra de pontos de força dentro do recipiente).
+
+Nas guias (colares) e nos recipientes de firmeza de Exu Gira Mundo, é indispensável a inclusão de uma **cruz de prata fosca ou aço escovado**, acompanhada de tridentes de ferro. A cruz simboliza a firmeza de Pai Xangô e a submissão à Justiça Divina, enquanto os tridentes representam o domínio sobre os caminhos.
+
+### 5.3 O Limite Temporal Doméstico (3 Horas a 3 Dias) e o Descarte em Água Corrente
+Quando firmezas com vinho tinto doce ou alimentos são mantidas em altares ou tronqueiras residenciais, o período de permanência recomendado é de **3 horas até no máximo 3 dias** (podendo estender-se a 7 dias apenas sob ordem estrita do sacerdote). Esse limite impede a deterioração dos alimentos e a fermentação excessiva do vinho, evitando pragas físicas e desequilíbrios na aura do lar.
+
+#### Protocolo de Encerramento e Descarte Residencial:
+1. **Líquidos (Vinho / Cachaça):** Descartar o conteúdo dos copos ou taças diretamente na pia com a **torneira aberta em água corrente**, mentalizando o escoamento de todas as impurezas sutis e a fluidez dos caminhos.
+2. **Higienização de Recipientes:** Lavar a taça ou copo com água e sabão neutro. O recipiente não é jogado fora; ele é guardado para uso ritual futuro.
+3. **Alimentos Sólidos:** Acondicionar resíduos de padês ou frutas em saco plástico e descartar no lixo comum residencial, que funciona como receptáculo neutro para a matéria desprovida de axé.
+
+### 5.4 Cidadania Socioambiental: O Verdadeiro Respeito aos Orixás na Natureza
+Como demonstra a pesquisa científica de gestão ambiental em terreiros (Wendt et al., 2021), o respeito à natureza é a essência do culto aos Orixás. Entregas realizadas na natureza ou em vias públicas exigem responsabilidade ecológica absoluta:
+- **Banimento de Materiais Não Biodegradáveis:** É proibido deixar garrafas de vidro, copos plásticos ou latas nas ruas, encruzilhadas ou matas. Vidros quebrados causam acidentes e poluição.
+- **Substitutos Ecológicos:** Utilizar alguidares de barro sem vitrificação, papéis de seda decorados e folhas naturais de mamona ou bananeira.
+- **Despejo Direto no Solo:** As bebidas devem ser vertidas diretamente sobre a terra, retirando-se as garrafas para descarte correto no lixo reciclável.
+
+---
+
+## Capítulo 6: O Silêncio das Matas — O Recorte de 08/12 a 23/12/2026
+
+### 6.1 O Inventário Moral e a Quietude do Caçador no Fim de Ano
+Para você, Kleber Leonardo, o período compreendido entre 08 e 23 de dezembro de 2026 representa uma janela temporal de extrema importância simbólica. Situado no limiar do encerramento do ano civil, esse intervalo de 15 dias ressoa diretamente com a energia do número 9 (conclusão de ciclo) e com a postura reservada de Pai Oxóssi.
+
+Em vez de lançar-se a projetos afobados ou tomar decisões impulsivas motivadas pelo estresse de fim de ano, a instrução espiritual pede a **quietude do caçador**. Oxóssi recolhe-se na mata para avaliar o terreno e contar os frutos colhidos; da mesma forma, você é convidado a realizar um inventário moral silencioso de suas atitudes ao longo de 2026.
+
+### 6.2 Atitudes Práticas e Limpeza de Caminhos sem Ansiedade
+Durante essas duas semanas de dezembro, priorize as seguintes atitudes práticas em seu cotidiano:
+- **Higienização das Firmezas:** Limpe sua tronqueira ou espaço de oração doméstico, descartando bebidas antigas em água corrente e lavando os utensílios.
+- **Vigilância da Palavra:** Cultive o silêncio respeitoso, evitando fofocas, discussões de orgulho e julgamentos alheios.
+- **Leitura e Estudo:** Dedique momentos diários à leitura teológica e à oração sincera a Oxalá, Xangô e Exu Gira Mundo.
+- **Descarrego Astral:** Permita que o giro de Exu Gira Mundo varra os resíduos e miasmas de 2026, preparando a sua aura para adentrar 2027 com os caminhos abertos.
+
+---
+
+## Capítulo 7: O Mapa das Doze Luas — A Caminhada Mês a Mês de Kleber Leonardo em 2027
+
+### 7.1 A Estrutura da Jornada de 12 Meses
+Para guiar o seu caderno de estudos ao longo de 2027, estrutura-se um mapa pedagógico de 12 meses. Este plano articula a visão de **Oxóssi**, a Justiça de **Xangô**, o movimento de **Exu Gira Mundo** e a renovação do **vinho doce**:
+
+```
+[JAN] Encerramento do Antigo ──► [FEV] Foco & Caça (Oxóssi) ──► [MAR] Justiça (Xangô)
+                                                                      │
+[JUN] Ordenação da Lei ◄────── [MAI] Vinho Doce & Paz ◄────── [ABR] Giro do Aniversário
+  │
+  ▼
+[JUL] Misericórdia (Oxalá) ───► [AGO] Saúde & Ervas ────────► [SET] Fartura & Adoçamento
+                                                                      │
+[DEZ] Balanço Anual (9) ◄────── [NOV] Linha das Almas ◄────── [OUT] Decantação (Nanã)
+```
+
+### 7.2 O Caminho Mês a Mês (Janeiro a Dezembro)
+
+#### Janeiro — Encerramento do Antigo e Firmeza de Intenção
+- *Foco:* Limpeza do campo mental sob a luz de Pai Oxalá.
+- *Prática:* Escrever no caderno de estudos as metas espirituais e profissionais do ano, eliminando velhos hábitos.
+
+#### Fevereiro — Abertura de Caminhos e Estratégia de Caça
+- *Foco:* Invocação da clareza e do raciocínio hábil de Pai Oxóssi.
+- *Prática:* Traçar estratégias de estudo e trabalho. Pedir a Exu Gira Mundo a remoção de obstáculos materiais.
+
+#### Março — A Razão e o Machado da Justiça (Xangô)
+- *Foco:* Avaliação da retidão moral sob a irradiação de Pai Xangô.
+- *Prática:* Exame minucioso de acordos e dívidas materiais/morais, buscando a reparação justa e o repúdio à barganha.
+
+#### Abril — O Giro do Aniversário e o Autodomínio (29/04)
+- *Foco:* Renovação vibratória no mês de nascimento.
+- *Prática:* Meditar sobre a lição central de Gira Mundo: *"O verdadeiro poder não está em dominar os outros, mas em governar a si mesmo"*.
+
+#### Maio — A Hermenêutica do Vinho Doce e a Pacificação
+- *Foco:* Adoçamento de conflitos e reorganização emocional.
+- *Prática:* Estudar o mistério do *otì-ireké*, aplicando a diplomacia e a paz na resolução de impasses familiares e profissionais.
+
+#### Junho — Ordenação da Lei e Proteção Ativa (Ogum e Iansã)
+- *Foco:* Disciplina mediúnica e corte de amarras astrais.
+- *Prática:* Fortalecer a firmeza na corrente do terreiro e a postura de defesa contra investidas obsessivas.
+
+#### Julho — Misericórdia Doutrinária e Elevação Moral
+- *Foco:* Acolhimento e encaminhamento de obsessores sob Oxalá.
+- *Prática:* Refletir sobre o dever de resgatar espíritos sem luz sem recorrer ao rancor, exercitando a caridade pura.
+
+#### Agosto — Saúde Espiritual, Ervas e Defumação (Obaluaiyê)
+- *Foco:* Higienização do corpo físico e do campo fluídico.
+- *Prática:* Estudar o uso das ervas vegetais (folhas de mangueira, mamona) e a defumação fluídica com tabaco.
+
+#### Setembro — Fartura, Equilíbrio Emocional e Prosperidade
+- *Foco:* Atração de abundância sob as bênçãos de Oxum e Ibeji.
+- *Prática:* Preparar o estudo sobre o padê de dendê com mel e frutas, focando no crescimento financeiro ético.
+
+#### Outubro — Sabedoria Ancestral e Decantação (Nanã e Pretos-Velhos)
+- *Foco:* Decantação de mágoas e ressentimentos antigos.
+- *Prática:* Buscar o conselho dos Pretos-Velhos no terreiro, aprendendo a pacificar a mente diante das provações.
+
+#### Novembro — Respeito às Almas e Firmeza de Tronqueira
+- *Foco:* Atuação com o Povo das Almas e do Cemitério.
+- *Prática:* Reafirmar o respeito às regras da tronqueira doméstica e elevar preces pelos antepassados desencarnados.
+
+#### Dezembro — Balanço Anual e Síntese do Giro (Conclusão 9)
+- *Foco:* Celebração dos doze meses e balanço dos aprendizados.
+- *Prática:* Revisar o caderno de estudos, avaliando o progresso da maturidade, da paciência e do autodomínio.
+
+### 7.3 Como Manter o Caderno de Estudos Vivo e Ancorado
+Para que este mapa não se torne mero exercício teórico, mantenha seu caderno de anotações atualizado semanalmente. Anote ali as intuições percebidas nas giras, as letras dos pontos cantados, os conselhos recebidos dos mentores e as reflexões sobre sua conduta diária.
+
+---
+
+## Capítulo 8: A Ética do Giro no Cotidiano — Autodomínio, Palavra e Repúdio ao Ego
+
+### 8.1 O Maior Poder: Governar a Si Mesmo
+A síntese de todas as lições transmitidas por Exu Gira Mundo através dos tempos resume-se em uma máxima inesquecível:
+> *"O verdadeiro poder não consiste em exercer a tirania, dominar os outros ou acumular riquezas materiais, mas sim em aprender a governar a si mesmo."*
+
+No seu dia a dia, aplicar a ética de Exu Gira Mundo significa cultivar o autodomínio emocional. Quando provocado por ofensas ou impasses, a atitude de luz é dominar o ímpeto da raiva, manter a mente fria e agir com a razão justa de Xangô.
+
+### 8.2 A Ética da Palavra Firme e a Responsabilidade Direta
+Exu é o senhor da comunicação e da palavra dita. Por isso, a entidade repudia a mentira, a omissão, a fofoca e a desonestidade. Manter alinhamento com Gira Mundo exige:
+- **Palavra Firme:** Cumprir o que promete e honrar compromissos financeiros e morais.
+- **Responsabilidade Pessoal:** Abandonar a postura infantil de culpar terceiros, feitiços alheios ou a "inveja" por erros que foram causados por sua própria falta de planejamento ou indisciplina.
+
+### 8.3 As Armadilhas Emocionais: Vaidade Mediúnica, Vitimismo e Mercantilização
+As fontes doutrinárias alertam para desvios perigosos que afetam praticantes da fé:
+- **Vaidade Mediúnica:** O desejo de ostentar o "Exu mais forte", exigir capas caras ou querer ser o centro das atenções. A vaidade transforma o templo sagrado em um palco profano.
+- **Vitimismo Mágico:** A mania de atribuir qualquer insucesso pessoal a "trabalhos feitos", ignorando o dever de trabalhar e estudar.
+- **Mercantilização da Fé:** Tratar Exu como um "serviçal negociável" para obter vantagens ilícitas. Exu de Lei não se vende e não atende a barganhas.
+
+---
+
+## Capítulo 9: Quando o Mundo Chacoalha — Respiração, Calma e Soluções sem Desespero
+
+### 9.1 "Puxe do fundo, pare e respire": A Instrução da Entidade na Crise
+Nos momentos de turbulência financeira, desemprego ou ansiedade elevada, o desespero é o pior inimigo. Na entrevista gravada no diálogo mediúnico DcE 795, o Sr. Exu Gira Mundo oferece uma orientação de valor incalculável:
+> *"Puxe do fundo, pare e respire. Tá difícil? Não é fácil para ninguém. Deus não deixa nada de mão beijada. Respire... quando você estiver perdido, respire; quando quiser ajudar alguém, respire."*
+
+A respiração consciente e profunda desacopla a mente da frequência do pânico, permitindo que a razão de Xangô e a visão de Oxóssi retornem ao comando de suas ações.
+
+### 9.2 O Valor da Bondade Sincera vs. A Barganha Mágica
+As entidades de luz enfatizam que **uma única atitude sincera de bondade e auxílio ao próximo vale mais do que mil maldades ou mil oferendas suntuosas**. Não tente negociar com a espiritualidade em momentos de aperto; em vez disso, busque o trabalho honesto, a sobriedade e a prática da caridade.
+
+### 9.3 Três Preces de Reflexão e Estudo para a Vida Prática
+
+> *Declaração Doutrinária:* As preces a seguir são exercícios pedagógicos de estudo e reflexão moral baseados nos fundamentos teológicos do notebook. Não são fórmulas rituais dogmáticas.
+
+#### I. Prece de Reflexão para o Início do Dia (Firmeza, Clareza e Verdade)
+*"Pai Criador, Senhor do Universo, e Sagrados Orixás que sustentam a vida. Sob a irradiação da Justiça de Pai Xangô e a proteção do Senhor Exu Gira Mundo, inicio este dia buscando a firmeza do meu caráter e a clareza da minha mente.*
+
+*Que o giro da vida afaste dos meus passos toda a confusão, a mentira e a vaidade. Que eu saiba honrar a minha palavra, agindo com honestidade no meu trabalho e respeito no trato com o meu próximo. Que a força do Guardião limpe os meus caminhos de todas as amarras invisíveis, dando-me sabedoria para discernir o certo do errado e coragem para cumprir os meus deveres com alegria e sobriedade. Laroyê Exu! Exu é Mojubá!"*
+
+#### II. Prece de Reflexão para Momentos de Ansiedade (Calma e Apaziguamento)
+*"No momento da dúvida e da tempestade mental, eu paro e respiro fundo. Recorro ao silêncio interior para encontrar o meu ponto de equilíbrio.*
+
+*Senhor Exu Gira Mundo, ordenante dos movimentos e justiceiro da Lei, peço que a tua força purificadora centrifugue da minha mente toda a ansiedade, o medo e o desespero. Assim como o vinho doce traz o adoçamento e a paz às correntes atribuladas, que a minha alma encontre o apaziguamento e a calma para não tomar decisões impulsivas. Reconheço que a dor e a prova são passageiras e que o mundo gira sob a vontade soberana de Deus. Respiro a paz, mantenho a fé e aguardo em retidão. Que assim seja!"*
+
+#### III. Prece de Reflexão para Aperto Financeiro (Responsabilidade e Abertura)
+*"Diante das dificuldades materiais e da incerteza dos recursos, recuso a ilusão dos atalhos desonestos e o desespero das falsas promessas.*
+
+*Invoco a vibração de Pai Xangô e a presença do Sr. Exu Gira Mundo para que a razão prevaleça sobre a minha afobação. Reconheço que a verdadeira prosperidade é fruto do trabalho, da disciplina e da responsabilidade sobre os meus próprios atos. Que o Guardião dos Caminhos desfaça os nós da estagnação, abrindo as portas do trabalho digno, da conciliação e das boas oportunidades. Que eu tenha a sabedoria de governar a mim mesmo, cortar os excessos e tomar decisões financeiras conscientes e sustentáveis. Com fé na Providência Divina e no trabalho honesto, sigo de cabeça erguida. Laroyê!"*
+
+---
+
+## Conclusão & Guia de Consulta ao Sacerdote: O Livro Aberto do Terreiro
+
+Chegamos ao final deste estudo, meu irmão Kleber Leonardo. Ao percorrer estes nove capítulos, você adquiriu um panorama teórico e teológico profundo sobre a falange de Exu Gira Mundo, a regência de Pai Oxóssi, o simbolismo do vinho doce e a disciplina necessária para o desenvolvimento espiritual.
+
+Contudo, lembre-se da **Regra de Ouro da Umbanda**:
+> *A teoria contida nos livros ilumina a mente, mas a prática sagrada pertence exclusivamente ao terreiro.*
+
+Nenhum eBook, caderno de anotações ou plataforma digital substitui o olhar atento do seu Babalorixá, Yalorixá ou Cacique. Toda e qualquer dúvida sobre sua mediunidade, toda confirmação de guardião, toda montagem de tronqueira ou preparo de oferendas **devem ser submetidos à aprovação da liderança do seu terreiro**, que consultará o oráculo sagrado (jogo de búzios) e a doutrina dos mentores de direita (Caboclos e Pretos-Velhos).
+
+Mantenha o seu caderno de estudos aberto, a sua mente serena e o seu coração humilde. Que Pai Oxóssi abençoe a sua busca pelo conhecimento e que o Sr. Exu Gira Mundo mantenha os seus caminhos sempre abertos, protegidos e iluminados na direção da Justiça Divina.
+
+*Laroyê Exu Gira Mundo! Exu é Mojubá!*
+</script>
+<script>
+{
+const KEY='meu-guia-que-gira:v1';
+const $=s=>document.querySelector(s);
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const inl=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\*(.+?)\*/g,'<em>$1</em>');
+const FS=[16,17.5,19,20.5,22,24];
+let S={};
+try{S=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){S={}}
+S.favs=S.favs||[];S.marks=S.marks||[];S.notes=S.notes||[];
+if(typeof S.fs!=='number')S.fs=2;
+const prevAccess=S.last||null;
+function save(){S.last=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+
+/* ---------- Markdown → blocos (conteúdo intacto) ---------- */
+function parse(src){
+ const L=src.replace(/\r/g,'').split('\n'),B=[];let i=0;
+ const start=l=>/^(#{1,6}\s|```|---\s*$|>|\||- |\d+\.\s)/.test(l);
+ while(i<L.length){
+  const l=L[i];let m;
+  if(!l.trim()){i++;continue}
+  if(l.startsWith('```')){const b=[];i++;while(i<L.length&&!L[i].startsWith('```'))b.push(L[i++]);i++;B.push('<pre><code>'+esc(b.join('\n'))+'</code></pre>');continue}
+  if(/^---\s*$/.test(l)){B.push(null);i++;continue}
+  if(m=l.match(/^(#{1,6})\s+(.*?)\s*$/)){const n=m[1].length;B.push(`<h${n}>${inl(m[2])}</h${n}>`);i++;continue}
+  if(l.startsWith('|')){const r=[];while(i<L.length&&L[i].startsWith('|'))r.push(L[i++]);
+   const c=x=>x.trim().replace(/^\||\|$/g,'').split('|').map(s=>s.trim());
+   B.push('<div class="tbl"><table><thead><tr>'+c(r[0]).map(s=>`<th>${inl(s)}</th>`).join('')+'</tr></thead><tbody>'+r.slice(2).map(x=>'<tr>'+c(x).map(s=>`<td>${inl(s)}</td>`).join('')+'</tr>').join('')+'</tbody></table></div>');continue}
+  if(l.startsWith('>')){const r=[];while(i<L.length&&L[i].startsWith('>'))r.push(L[i++].replace(/^>\s?/,''));B.push(`<blockquote><p>${inl(r.join(' '))}</p></blockquote>`);continue}
+  if(/^- /.test(l)){const r=[];while(i<L.length&&/^- /.test(L[i]))r.push(L[i++].slice(2));B.push('<ul>'+r.map(x=>`<li>${inl(x)}</li>`).join('')+'</ul>');continue}
+  if(m=l.match(/^(\d+)\.\s/)){const st=+m[1],r=[];while(i<L.length&&/^\d+\.\s/.test(L[i]))r.push(L[i++].replace(/^\d+\.\s/,''));B.push(`<ol start="${st}">`+r.map(x=>`<li>${inl(x)}</li>`).join('')+'</ol>');continue}
+  const r=[];while(i<L.length&&L[i].trim()&&!start(L[i]))r.push(L[i++]);B.push(`<p>${inl(r.join(' '))}</p>`);
+ }
+ return B;
+}
+const tpl=document.createElement('template');
+const BLOCKS=parse($('#md').textContent).map((h,i)=>{if(h===null)return null;tpl.innerHTML=h;const e=tpl.content.firstElementChild;e.dataset.b=i;e.dataset.w=0;return e});
+const HEADS=BLOCKS.map((e,i)=>e&&/^H[1-4]$/.test(e.tagName)?{b:i,lv:+e.tagName[1],t:e.textContent}:null).filter(Boolean);
+
+/* ---------- Paginação ---------- */
+const stage=$('#stage');
+let pages=[],cur=0,busy=null;
+function sheetHTML(cls){return `<article class="sheet ${cls}"><header class="rh"></header><div class="pg-body"></div><footer class="folio"></footer></article>`}
+function words(el){const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let n=0,t;while(t=w.nextNode())n+=(t.data.match(/\S+/g)||[]).length;return n}
+function splitAt(el,k){
+ const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let n=0,t,pos=null;
+ while(!pos&&(t=w.nextNode())){const re=/\S+/g;let m;while(m=re.exec(t.data)){if(++n===k){pos=[t,m.index+m[0].length];break}}}
+ const r1=document.createRange(),r2=document.createRange();
+ r1.setStart(el,0);r1.setEnd(pos[0],pos[1]);r2.setStart(pos[0],pos[1]);r2.setEnd(el,el.childNodes.length);
+ const a=el.cloneNode(false),b=el.cloneNode(false);a.appendChild(r1.cloneContents());b.appendChild(r2.cloneContents());
+ a.classList.remove('cont');a.classList.add('brk');b.classList.remove('brk');b.classList.add('cont');b.dataset.w=+el.dataset.w+k;
+ return [a,b];
+}
+function listPart(el,s,e){const c=el.cloneNode(false),it=[...el.children];for(let i=s;i<e;i++)c.appendChild(it[i].cloneNode(true));
+ if(el.tagName==='OL')c.setAttribute('start',(+el.getAttribute('start')||1)+s);
+ c.dataset.w=+el.dataset.w+s;if(s>0)c.classList.add('cont');return c}
+function trySplit(el,body,over,fresh){
+ const tg=el.tagName;
+ if(tg==='UL'||tg==='OL'){const n=el.children.length;let best=0;
+  for(let k=1;k<n;k++){const a=listPart(el,0,k);body.appendChild(a);const o=over();a.remove();if(o)break;best=k}
+  return best?[listPart(el,0,best),listPart(el,best,n)]:null}
+ if(tg!=='P'&&tg!=='BLOCKQUOTE')return null;
+ const tot=words(el);let lo=fresh?1:8,hi=tot-4,best=0;
+ while(lo<=hi){const mid=(lo+hi)>>1,[a]=splitAt(el,mid);body.appendChild(a);const o=over();a.remove();if(o)hi=mid-1;else{best=mid;lo=mid+1}}
+ return best?splitAt(el,best):null;
+}
+function paginate(){
+ const old=$('#measure');if(old)old.remove();
+ stage.insertAdjacentHTML('beforeend',sheetHTML('').replace('<article','<article id="measure"'));
+ const body=$('#measure .pg-body'),over=()=>body.scrollHeight>body.clientHeight+1;
+ const P=[{cover:true,key:[-1,0]}];let curEls=[],tall=false;
+ const flush=()=>{if(curEls.length){P.push({html:curEls.map(e=>e.outerHTML).join(''),key:[+curEls[0].dataset.b,+curEls[0].dataset.w],tall,title:curEls.some(e=>e.tagName==='H1')})}curEls=[];tall=false;body.innerHTML=''};
+ const q=BLOCKS.map(e=>e?e.cloneNode(true):null);
+ for(let i=0;i<q.length;i++){
+  const el=q[i];
+  if(el===null){flush();continue}
+  body.appendChild(el);
+  if(!over()){curEls.push(el);continue}
+  el.remove();
+  const fresh=curEls.every(e=>/^H[1-4]$/.test(e.tagName));
+  const parts=trySplit(el,body,over,fresh);
+  if(parts){body.appendChild(parts[0]);curEls.push(parts[0]);flush();q.splice(i+1,0,parts[1]);continue}
+  if(fresh){body.appendChild(el);curEls.push(el);tall=true;flush();continue}
+  const carry=[];while(/^H[1-4]$/.test(curEls[curEls.length-1].tagName))carry.unshift(curEls.pop());
+  carry.forEach(c=>c.remove());flush();carry.forEach(c=>body.appendChild(c));curEls=carry;i--;
+ }
+ flush();$('#measure').remove();pages=P;
+ HEADS.forEach(h=>h.p=pageOf([h.b,0]));
+}
+const cmp=(a,b)=>a[0]-b[0]||a[1]-b[1];
+function pageOf(key){let r=0;for(let i=1;i<pages.length;i++){if(cmp(pages[i].key,key)<=0)r=i;else break}return r}
+const N=()=>pages.length-1;
+function headAt(p,max){let r=null;for(const h of HEADS){if(h.p>p)break;if(h.lv<=max)r=h}return r}
+function chapAt(p){const h=headAt(p,2);return p===0?'Capa':h?h.t:''}
+function label(p){return p===0?'Capa':'Página '+p}
+
+/* ---------- Render ---------- */
+function build(p){
+ const pg=pages[p],d=document.createElement('div');
+ if(pg.cover){d.innerHTML='<article class="sheet cover"><img src="capa.webp" alt="Capa do livro Meu Guia que Gira"></article>';return d.firstChild}
+ d.innerHTML=sheetHTML((pg.tall?'tall ':'')+(pg.title?'title-page':''));const s=d.firstChild;
+ s.querySelector('.rh').textContent=chapAt(p);s.querySelector('.pg-body').innerHTML=pg.html;s.querySelector('.folio').textContent=p;return s;
+}
+function show(p,dir){
+ p=Math.max(0,Math.min(N(),p));
+ if(busy){busy();}
+ const old=stage.querySelector('.sheet:not(#measure)'),nw=build(p);
+ $('#loading')?.remove();
+ stage.appendChild(nw);
+ if(old&&dir&&p!==cur){
+  const s=dir>0?'n':'p';old.classList.add('turn-out-'+s);nw.classList.add('turn-in-'+s);
+  const done=()=>{old.remove();nw.classList.remove('turn-in-'+s);busy=null};busy=done;
+  old.addEventListener('animationend',done,{once:true});setTimeout(()=>{if(busy===done)done()},700);
+ }else if(old)old.remove();
+ cur=p;S.pos=pages[p].key;save();ui();
+}
+const go=p=>show(p,p>cur?1:-1);
+function ui(){
+ const n=N();
+ $('#pinfo').textContent=(cur===0?'Capa':`Página ${cur} de ${n}`)+` · ${Math.round(cur/n*100)}%`;
+ $('#seek').max=n;$('#seek').value=cur;
+ $('#chap').textContent=cur===0?'Capa':chapAt(cur);
+ $('#prev').disabled=cur===0;$('#next').disabled=cur===n;
+ const f=isFav();$('#fav').classList.toggle('on',f);$('#fav').setAttribute('aria-pressed',f);$('#fav').setAttribute('aria-label',f?'Remover dos favoritos':'Favoritar esta página');
+ const h=headAt(cur,4);document.querySelectorAll('.toc a').forEach(a=>a.classList.toggle('on',h&&+a.dataset.b===h.b));
+ if($('#dRead').classList.contains('on'))renderRead();
+}
+$('#prev').onclick=()=>cur>0&&show(cur-1,-1);
+$('#next').onclick=()=>cur<N()&&show(cur+1,1);
+$('#seek').oninput=e=>go(+e.target.value);
+document.addEventListener('keydown',e=>{
+ if(e.target.closest('input,textarea'))return;
+ if(e.key==='Escape'){closeAll();return}
+ if(e.key==='ArrowRight'||e.key==='PageDown'){e.preventDefault();cur<N()&&show(cur+1,1)}
+ else if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();cur>0&&show(cur-1,-1)}
+ else if(e.key==='Home'){go(0)}else if(e.key==='End'){go(N())}
+});
+let tx=null,ty=0;
+stage.addEventListener('touchstart',e=>{const sc=e.target.closest('pre,.tbl');if(sc&&sc.scrollWidth>sc.clientWidth){tx=null;return}tx=e.touches[0].clientX;ty=e.touches[0].clientY},{passive:true});
+stage.addEventListener('touchend',e=>{if(tx===null)return;const dx=e.changedTouches[0].clientX-tx,dy=e.changedTouches[0].clientY-ty;tx=null;
+ if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.3){dx<0?(cur<N()&&show(cur+1,1)):(cur>0&&show(cur-1,-1))}},{passive:true});
+
+/* ---------- Sumário ---------- */
+function renderToc(){$('#toc').innerHTML=HEADS.map(h=>`<a href="#" class="l${h.lv}" data-b="${h.b}"><span>${esc(h.t)}</span><span>${h.p}</span></a>`).join('')}
+$('#toc').onclick=e=>{const a=e.target.closest('a');if(!a)return;e.preventDefault();const h=HEADS.find(x=>x.b===+a.dataset.b);closeAll();go(h.p)};
+
+/* ---------- Drawers / popover ---------- */
+function openD(id){closeAll();const d=$(id);d.classList.add('on');d.setAttribute('aria-hidden','false');$('#scrim').classList.add('on');
+ if(id==='#dRead')renderRead();if(id==='#dToc'){const a=$('.toc a.on');a&&a.scrollIntoView({block:'center'})}
+ setTimeout(()=>d.querySelector('.close').focus(),50)}
+function closeAll(){document.querySelectorAll('.drawer').forEach(d=>{d.classList.remove('on');d.setAttribute('aria-hidden','true')});$('#scrim').classList.remove('on');$('#pop').classList.remove('on');$('#bAa').setAttribute('aria-expanded','false')}
+$('#bToc').onclick=()=>openD('#dToc');$('#bRead').onclick=()=>openD('#dRead');
+$('#scrim').onclick=closeAll;document.querySelectorAll('.close').forEach(b=>b.onclick=closeAll);
+$('#bAa').onclick=e=>{e.stopPropagation();const on=!$('#pop').classList.contains('on');closeAll();if(on){$('#pop').classList.add('on');$('#bAa').setAttribute('aria-expanded','true')}};
+document.addEventListener('click',e=>{if($('#pop').classList.contains('on')&&!e.target.closest('#pop,#bAa'))closeAll()});
+
+/* ---------- Fonte e tema ---------- */
+function applyFs(){document.documentElement.style.setProperty('--fs',(FS[S.fs]*(innerWidth<600?.94:1)).toFixed(2)+'px');$('#fsLbl').textContent=`${S.fs+1} de ${FS.length}`;$('#fsDn').disabled=S.fs===0;$('#fsUp').disabled=S.fs===FS.length-1}
+function refit(){const key=pages[cur]?.key||S.pos||[-1,0];paginate();renderToc();cur=pageOf(key);show(cur,0)}
+$('#fsDn').onclick=()=>{if(S.fs>0){S.fs--;applyFs();refit()}};
+$('#fsUp').onclick=()=>{if(S.fs<FS.length-1){S.fs++;applyFs();refit()}};
+const mq=matchMedia('(prefers-color-scheme: dark)');
+function theme(){return S.theme||document.documentElement.dataset.theme||(mq.matches?'dark':'light')}
+function applyTheme(){if(S.theme)document.documentElement.dataset.theme=S.theme;const t=theme();$('#thL').setAttribute('aria-pressed',t==='light');$('#thD').setAttribute('aria-pressed',t==='dark')}
+$('#thL').onclick=()=>{S.theme='light';save();applyTheme()};$('#thD').onclick=()=>{S.theme='dark';save();applyTheme()};
+
+/* ---------- Tela cheia ---------- */
+const fsEl=document.documentElement;
+if(!(document.fullscreenEnabled||document.webkitFullscreenEnabled))$('#bFs').remove();
+else $('#bFs').onclick=async()=>{try{if(document.fullscreenElement||document.webkitFullscreenElement){await(document.exitFullscreen||document.webkitExitFullscreen).call(document)}else{await(fsEl.requestFullscreen||fsEl.webkitRequestFullscreen).call(fsEl)}}catch(e){toast('Este visualizador não permitiu a tela cheia.')}};
+
+/* ---------- Toast ---------- */
+let tT;
+function toast(msg,act,fn){$('#tMsg').textContent=msg;const a=$('#tAct');a.innerHTML='';if(act){const b=document.createElement('button');b.textContent=act;b.onclick=()=>{fn();$('#toast').classList.remove('on')};a.appendChild(b)}
+ $('#toast').classList.add('on');clearTimeout(tT);tT=setTimeout(()=>$('#toast').classList.remove('on'),act?7000:3200)}
+
+/* ---------- Minha leitura ---------- */
+const onPage=(a,p)=>pageOf([a.b,a.w])===p;
+function isFav(){const k=pages[cur]?.key;return !!k&&S.favs.some(f=>onPage(f,cur))}
+$('#fav').onclick=()=>{const k=pages[cur].key;const i=S.favs.findIndex(f=>onPage(f,cur));
+ if(i>=0){S.favs.splice(i,1);toast('Página removida dos favoritos')}else{S.favs.push({b:k[0],w:k[1],t:Date.now()});toast(label(cur)+' adicionada aos favoritos')}save();ui()};
+const fmt=t=>new Date(t).toLocaleString('pt-BR',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+function itemHTML(o,kind,sub){const p=pageOf([o.b,o.w]);return `<li><button class="go" data-p="${p}">${esc(kind==='mark'?o.name:label(p)+(p?' · '+chapAt(p):''))}<small>${esc(sub)}</small></button><button class="x" data-k="${kind}" data-id="${o.t}" aria-label="Remover"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></li>`}
+function renderRead(){
+ const n=N(),pc=Math.round(cur/n*100);
+ $('#rPct').textContent=pc+'%';$('#rBar').style.width=pc+'%';
+ $('#rPage').textContent=(cur===0?'Capa':`${cur} de ${n}`);$('#rChap').textContent=cur?chapAt(cur):'';
+ $('#rLast').textContent=prevAccess?fmt(prevAccess):'primeira leitura neste navegador';$('#rSaved').textContent=S.last?fmt(S.last):'—';
+ const byPage=a=>[...a].sort((x,y)=>cmp([x.b,x.w],[y.b,y.w]));
+ $('#lFav').innerHTML=S.favs.length?byPage(S.favs).map(f=>itemHTML(f,'fav','Favoritada em '+fmt(f.t))).join(''):'<p class="empty">Toque na estrela no topo para favoritar uma página.</p>';
+ $('#lMark').innerHTML=S.marks.length?byPage(S.marks).map(m=>{const p=pageOf([m.b,m.w]);return itemHTML(m,'mark',label(p)+(p?' · '+chapAt(p):''))}).join(''):'<p class="empty">Nenhum marcador ainda.</p>';
+ $('#mName').placeholder=cur?'Nome do marcador (ex.: '+chapAt(cur).slice(0,28)+')':'Nome do marcador';
+ const nt=S.notes.find(x=>onPage(x,cur));
+ $('#nTitle').textContent='Anotação da '+label(cur).toLowerCase();
+ if(document.activeElement!==$('#note'))$('#note').value=nt?nt.text:'';
+ $('#lNote').innerHTML=S.notes.length?byPage(S.notes).map(x=>itemHTML(x,'note',x.text.length>90?x.text.slice(0,90)+'…':x.text)).join(''):'<p class="empty">Suas anotações aparecem aqui.</p>';
+}
+$('#readBody').addEventListener('click',e=>{
+ const g=e.target.closest('.go');if(g){closeAll();go(+g.dataset.p);return}
+ const x=e.target.closest('.x');if(!x)return;
+ const arr={fav:S.favs,mark:S.marks,note:S.notes}[x.dataset.k],i=arr.findIndex(o=>o.t===+x.dataset.id);if(i<0)return;
+ const [rm]=arr.splice(i,1);save();renderRead();ui();toast('Item removido','Desfazer',()=>{arr.push(rm);save();renderRead();ui()});
+});
+$('#fMark').onsubmit=e=>{e.preventDefault();const k=pages[cur].key,name=$('#mName').value.trim()||(cur?label(cur)+' · '+chapAt(cur):'Capa');
+ S.marks.push({b:k[0],w:k[1],name,t:Date.now()});$('#mName').value='';save();renderRead();toast('Marcador criado')};
+let nT;
+$('#note').oninput=()=>{clearTimeout(nT);$('#nSaved').textContent='Salvando…';nT=setTimeout(()=>{
+ const k=pages[cur].key,v=$('#note').value,i=S.notes.findIndex(x=>onPage(x,cur));
+ if(v.trim()){if(i>=0){S.notes[i].text=v}else S.notes.push({b:k[0],w:k[1],text:v,t:Date.now()})}else if(i>=0)S.notes.splice(i,1);
+ save();$('#nSaved').textContent='Anotação salva';renderRead()},500)};
+
+/* ---------- Início ---------- */
+let lastW=0,lastH=0,rT;
+new ResizeObserver(()=>{const w=stage.clientWidth,h=stage.clientHeight;if(!pages.length||(Math.abs(w-lastW)<2&&Math.abs(h-lastH)<2))return;
+ clearTimeout(rT);rT=setTimeout(()=>{lastW=w;lastH=h;applyFs();refit()},180)}).observe(stage);
+applyTheme();applyFs();
+(document.fonts?document.fonts.ready:Promise.resolve()).then(()=>{
+ lastW=stage.clientWidth;lastH=stage.clientHeight;paginate();renderToc();
+ const p=S.pos?pageOf(S.pos):0;show(p,0);
+ if(p>0)toast(`Continuando da página ${p} de ${N()}`,'Ir ao início',()=>go(0));
+});
+window.__book={get pages(){return pages},get cur(){return cur},show};
+}
+</script>
+</body>
+</html>
