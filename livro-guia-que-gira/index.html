@@ -137,6 +137,11 @@ textarea{width:100%;min-height:96px;font-size:16px;line-height:1.45;padding:10px
 .toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 .toast button{color:var(--paper);font-weight:600;min-height:36px;padding:0 10px}
 .toast button:hover{background:rgba(255,255,255,.12)}
+@media(max-height:500px){
+ .bar{padding-top:2px;padding-bottom:2px}.ttl span{display:none}.prog small{font-size:13px}
+ .stage{padding:6px 10px}.sheet{padding:10px 28px 6px 30px}.rh{display:none}.folio{margin-top:4px;height:16px}
+ .title-page .pg-body h1{font-size:1.8em}
+}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media(max-width:600px){
  .stage{padding:8px 6px}
@@ -160,7 +165,7 @@ textarea{width:100%;min-height:96px;font-size:16px;line-height:1.45;padding:10px
   <button id="fav" aria-label="Favoritar esta página" aria-pressed="false" title="Favoritar página"><svg class="i" viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg></button>
   <button id="bRead" aria-label="Abrir Minha leitura" title="Minha leitura"><svg class="i" viewBox="0 0 24 24"><path d="M6 3.5h12v17l-6-4-6 4z"/></svg></button>
   <button id="bAa" aria-label="Ajustes de leitura" aria-expanded="false" title="Fonte e tema"><svg class="i" viewBox="0 0 24 24"><path d="M3 19 8 6l5 13M4.8 14.5h6.4M14.5 19l3.2-8 3.3 8M15.6 16.5h4.2"/></svg></button>
-  <button id="bFs" class="hide-s" aria-label="Tela cheia" title="Tela cheia"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  <button id="bFs" aria-label="Tela cheia" title="Tela cheia"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
  </header>
  <main class="stage" id="stage" aria-live="polite">
   <div class="loading" id="loading">Preparando o livro…</div>
